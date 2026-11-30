@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-demanding-planner"
+version = "0.1.0"
+description = "Agent Demanding Planner: Type 7 overrides for Blue Yonder demand planning"
+requires-python = ">=3.10"
+dependencies = ["pandas>=2.0", "numpy", "openpyxl", "pyyaml", "click", "sqlalchemy>=2.0"]
+
+[project.optional-dependencies]
+llm = ["anthropic>=0.40"]
+app = ["streamlit>=1.50"]
+fast = ["python-calamine"]
+postgres = ["psycopg[binary]>=3.1"]
+dev = ["pytest", "anthropic>=0.40", "streamlit>=1.50"]
+
+[project.scripts]
+override-agent = "override_agent.cli:main"
+agent-demanding-planner = "override_agent.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

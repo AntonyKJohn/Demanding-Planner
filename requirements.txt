@@ -1,0 +1,9 @@
+pandas>=2.0
+numpy
+openpyxl
+pyyaml
+click
+sqlalchemy>=2.0
+pytest
+anthropic>=0.40
+streamlit>=1.50

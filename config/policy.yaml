@@ -1,0 +1,120 @@
+# All tunable knobs for the Type 7 override engine.
+# Starting values are conservative defaults: tune them with `override-agent backtest --sweep`
+# and then with shadow-mode results. Nothing here is a business-validated number yet.
+
+run:
+  week_start_day: sunday          # Blue Yonder weeks start on Sunday in your export
+  lookback_weeks: 5               # weeks of recent sales that set the 'current level' (2..5)
+  actuals_source: item_file       # item_file base history (consistent with the lag forecasts)
+
+# ---------------------------------------------------------------- eligibility
+eligibility:
+  active_status_values: [0]       # item "Status" values treated as active
+  new_item_days: 56               # skip items born more recently than this
+  min_weekly_volume: 2.0          # cases/wk; below this the item is too sparse to override
+  skip_if_replacement: true       # skip items with a replacement item set
+  no_replacement_values: ["0000000", "", "nan"]
+
+# ---------------------------------------------------------------- which weeks get an adjustment
+window:
+  first_week_offset: 1            # 0 = the current week, 1 = next week. The current week is mostly over by run day.
+  weeks: 4                        # adjust the NEXT 4 WEEKS of forecast (offsets 1, 2, 3, 4)
+  max_offset_weeks: 8             # sanity limit: Blue Yonder horizon in the export
+  default_cycle_days: 7           # used when the order calendar cannot be read
+  # A week that starts sooner than the item's lead time may already be ordered, so a change there may not
+  # move purchasing. Those weeks still get an adjustment (you asked for all 4) and are labelled INSIDE_LEAD_TIME.
+  # The order calendar (ORD_FIXED_4_14 / ORD_FLOAT_14 / ORD_FIXED_1_7): the LAST number is read as the
+  # order cycle in days, used only for the stock-out risk. CONFIRM THIS with your planning team.
+
+# ---------------------------------------------------------------- level correction
+level:
+  # Credibility Z = N / (N + K): bigger K = trust the 3 weeks of sales less.
+  K_by_volume_tier:
+    low: 6.0                      # < low_tier_max cases/wk
+    mid: 3.0
+    high: 1.5                     # >= high_tier_min cases/wk
+  low_tier_max: 5.0
+  high_tier_min: 25.0
+  min_same_direction_share: 0.6   # share of the lookback weeks whose error must point the same way (3 of 5, 2 of 3)
+  deadband_pct: 0.10              # ignore corrections smaller than this
+  min_abs_cases: 1.0              # ...and smaller than this many cases/week
+
+# ---------------------------------------------------------------- spoilage / service risk (uses on-hand)
+risk:
+  usable_life_fraction: 0.6       # share of shelf life you can realistically sell through
+  spoil_lo: 0.5                   # cover/usable-life ratio where spoilage risk starts
+  spoil_hi: 1.0                   # ...and where it is maximal
+  service_horizon_half_cycle: true  # need = lead time + cycle/2 days of cover
+  abc_service_weight: { A: 1.0, B: 0.8, C: 0.6, default: 0.8 }
+  # gains applied to the level correction
+  up_gain_base: 0.6
+  down_gain_base: 0.6
+  service_boost_up: 0.8           # raises up-gain when stock-out risk is high
+  spoil_damp_up: 0.7              # lowers up-gain when spoilage risk is high
+  spoil_boost_down: 0.8           # raises down-gain when spoilage risk is high
+  service_damp_down: 0.7          # lowers down-gain when stock-out risk is high
+  gain_max: 1.0
+  flag_spoil_risk_at: 0.6         # surfaced in the Risk sheet even if no override is made
+  flag_service_risk_at: 0.6
+  # If you export open POs / inbound ("on_order"), cover includes it automatically.
+
+# ---------------------------------------------------------------- seasonal shape from LAST YEAR's history
+# For each of the next weeks: index = last year's value that week / last year's value over the SAME weeks as your recent
+# sales (the "normal" level). Expected = your recent weekly sales x index. A peak week last year (index > 1) pulls the
+# forecast up, a dip (index < 1) pulls it down. It is blended with the Blue Yonder forecast, which stays the anchor.
+# Last year's weekly numbers are noisy (a 10-case item swings +-30% by chance), so each week's weight also depends on how far
+# its index is from 1 compared with that noise: a big swing on a high-volume item counts fully, a small one on a low-volume item hardly at all.
+holiday:
+  enabled: true
+  detect_from_last_year: true     # any week whose last-year index is far from 1 counts, with or without an event code
+  min_deviation: 0.20             # |index - 1| needed for a week WITHOUT an event code to be adjusted (event weeks always are)
+  detected_blend_factor: 0.8      # weeks found only from last year's data get this share of the normal blend weight
+  noise_z: 1.0                    # how strictly a deviation must beat the week-to-week noise in last year's data (higher = stricter)
+  event_min_reliability: 0.6      # an event-coded week is trusted at least this much even if its deviation is small
+  blend_max: 0.5                  # maximum weight on the last-year-based expectation
+  ly_volume_k: 3.0                # reliability of last year's level: LYbase / (LYbase + k)
+  shape_min: 0.25                 # clip the index
+  shape_max: 4.0
+  growth_min: 0.5                 # clip recent sales vs. the same weeks last year (year-on-year growth)
+  growth_max: 2.0
+  min_ly_base: 3.0                # last-year level below this (cases/wk) -> too noisy to use
+  use_school_breaks_for_k12: true
+
+# ---------------------------------------------------------------- guardrails
+guardrails:
+  max_pct_change: 0.35            # |new T7| <= pct * total-without-T7 in normal weeks
+  max_pct_change_event: 0.60      # ...in event weeks
+  max_abs_cases: 200.0
+  min_abs_t7: 0.5                 # drop overrides smaller than this
+  respect_planner_t7: true        # never touch a week with an existing non-zero T7 not in the ledger
+  portfolio_warn_pct: 0.08        # warn if net change vs. current total exceeds this
+  round_decimals: 2
+
+# ---------------------------------------------------------------- output
+output:
+  upload_format: wide             # wide (same layout as the BY export) | long
+  dmd_group: Total
+  t7_measure_label: "Worksheet Adjustments (7)"
+  total_measure_label: "Total History and Forecast"
+  recalc_total_in_export: true    # the final Blue Yonder file also gets Total = old Total - old Type 7 + new Type 7
+
+# ---------------------------------------------------------------- scale (500,000+ item-weeks, 76 markets)
+performance:
+  parallel_min_items: 5000        # at or above this many items the engine runs in several processes
+  workers: 0                      # 0 = number of CPU cores minus one
+  review_page_rows: 500           # rows shown per page on the Review screen (filters narrow it down first)
+  workbook_max_rows: 30000        # planner Excel lists the top rows; all rows are in the web app and proposals_all.csv
+
+# ---------------------------------------------------------------- weekly learning loop (reads the SQL track record)
+learning:
+  enabled: true
+  min_history_rows: 20            # decided or scored item-weeks a segment needs before its history counts
+  lookback_weeks: 12              # only the most recent cycles count
+  segment: [market, category]     # how history is grouped; category = product class
+  # Planners keep cutting a segment's proposals to x% (edits) or rejecting them: scale new proposals the same way.
+  min_scale: 0.5                  # never shrink a proposal below this share of the engine's change
+  max_scale: 1.0                  # learning never makes a proposal bigger than the engine wanted
+  # The agent made a segment WORSE than the plain forecast (WAPE gain below this, in points): shrink harder + flag
+  hurt_gain_pts: -1.0
+  hurt_scale: 0.5
+  downgrade_confidence_below_approval: 0.4   # approval rate under this -> confidence drops one step

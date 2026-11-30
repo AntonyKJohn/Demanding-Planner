@@ -1,0 +1,34 @@
+# Outcome tracking: how the agent's overrides (and planners') did against what actually sold.
+# Thresholds below are MY PLACEHOLDERS for deciding when to move to the next rollout stage.
+# Replace them with numbers your planning and finance leads agree on BEFORE you start shadow mode.
+
+measure:
+  actuals: total                  # total = Blue Yonder Total history (matches the Total forecast) | base
+  perishable_days: 30             # shelf life <= this counts toward the spoilage proxy (excess forecast)
+  min_items_for_ci: 20            # fewer distinct items than this -> no confidence interval, flagged
+  bootstrap_draws: 500
+  seed: 7
+
+segments:
+  min_items: 30                   # items needed before a segment can be called a candidate or a problem
+  exclude_event_from_auto: true   # holiday-driven rows are never auto-apply candidates
+
+readiness:
+  shadow_to_approve:
+    arm: agent_proposed
+    min_cycles_with_actuals: 4
+    min_acted_items: 50
+    require_gain_ci_lower_gt: 0.0           # WAPE gain (percentage points), lower bound of the 95% interval
+    max_bias_worsening: 0.02                # |bias with agent| may exceed |bias without| by at most this
+    max_shortfall_increase_pct: 0.05        # cases of under-forecast (service proxy)
+    max_perishable_excess_increase_pct: 0.05  # cases of over-forecast on short-life items (spoilage proxy)
+  approve_to_auto:
+    arm: agent_applied
+    min_cycles_with_actuals: 8
+    min_acted_items: 100
+    require_gain_ci_lower_gt: 0.0
+    max_bias_worsening: 0.02
+    max_shortfall_increase_pct: 0.05
+    max_perishable_excess_increase_pct: 0.05
+    min_approval_rate: 0.70                 # (approved + edited) / decided
+    max_median_edit_pct: 0.25               # planners rarely need to change the value

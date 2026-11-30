@@ -1,0 +1,3 @@
+[console_scripts]
+agent-demanding-planner = override_agent.cli:main
+override-agent = override_agent.cli:main

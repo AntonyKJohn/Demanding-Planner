@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.env
+data/raw/
+outputs/
+demo_run/
+ledger/
+.pytest_cache/
+app_workspace/
+.venv/
+config/secrets.yaml
+*.sqlite
+*.db
+scale_test/

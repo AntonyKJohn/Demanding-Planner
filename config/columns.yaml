@@ -1,0 +1,112 @@
+# ======================================================================================
+# TWO input files per week:
+#   1. the COMBINED item-level file (built once a week from your raw item-level export and
+#      your raw forecast-accuracy report by `override-agent prepare-item-file`)
+#   2. the Blue Yonder worksheet export, used exactly as exported
+#
+# Clean header rule: lowercase letters only, numbers spelled out, no spaces or symbols.
+# The inventory column is called  "onhand"  (older files headed "on hand" are still accepted).
+# Matching ignores case and extra/trailing spaces.
+# ======================================================================================
+
+# ---- 1. the combined clean item-level file: clean header -> internal name used by the code
+item_file:
+  required:
+    market:         [market]
+    item:           [item]
+    status:         [status]
+    lead_time_days: [leadtimedays]
+    shelf_life:     [shelflife]
+    hist_5:         [salesfiveweeksago]
+    hist_4:         [salesfourweeksago]
+    hist_3:         [salesthreeweeksago]
+    hist_2:         [salestwoweeksago]
+    hist_1:         [salesoneweekago]
+    lag_5:          [forecastfiveweeksago]
+    lag_4:          [forecastfourweeksago]
+    lag_3:          [forecastthreeweeksago]
+    lag_2:          [forecasttwoweeksago]
+    lag_1:          [forecastoneweekago]
+  optional:
+    order_cal:        [ordercalendar]
+    abc:              [abcclass]
+    pim_class:        [productclass]
+    replacement_item: [replacementitem]
+    birthdate:        [birthdate]
+    data_date:        [datadate]
+    event_1:          [eventone]
+    event_2:          [eventtwo]
+    event_3:          [eventthree]
+    event_4:          [eventfour]
+    school_code:      [schoolcode]
+    k12_flag:         [schoolcollegeflag]
+    on_hand:          [onhand, "on hand"]
+    on_order:         [onorder]
+    period_forecast:  [periodforecast]
+    period_sales:     [periodsales]
+    period_abs_error: [periodabsoluteerror]
+
+# ---- how the combined file is built from the two RAW exports (only used by prepare-item-file)
+prepare:
+  # final column order of the clean file; anything not listed here is dropped
+  order: [market, item, status, leadtimedays, shelflife, ordercalendar, abcclass, productclass, replacementitem,
+          birthdate, datadate, eventone, eventtwo, eventthree, eventfour, schoolcode, schoolcollegeflag, onhand,
+          salesfiveweeksago, salesfourweeksago, salesthreeweeksago, salestwoweeksago, salesoneweekago,
+          forecastfiveweeksago, forecastfourweeksago, forecastthreeweeksago, forecasttwoweeksago, forecastoneweekago,
+          periodforecast, periodsales, periodabsoluteerror]
+  # clean header -> raw header(s) in your RAW item-level export. First match wins.
+  item_file_required:
+    market:                [Market Number]
+    item:                  [Product Number]
+    status:                [Status]
+    leadtimedays:          [Lead Tm Dys]
+    shelflife:             [Shelf Life]
+    salesfiveweeksago:     [5 Wk Ago Base Hist]
+    salesfourweeksago:     [4 Wk Ago Base Hist]
+    salesthreeweeksago:    [3 Wk Ago Base Hist]
+    salestwoweeksago:      [2 Wk Ago Base Hist]
+    salesoneweekago:       [1 Wk Ago Base Hist]
+    forecastfiveweeksago:  [Lag Fcst 5 Wk Ago]
+    forecastfourweeksago:  [Lag Fcst 4 Wk Ago]
+    forecastthreeweeksago: [Lag Fcst 3 Wk Ago]
+    forecasttwoweeksago:   [Lag Fcst 2 Wk Ago]
+    forecastoneweekago:    [Lag Fcst 1 Wk Ago]
+  item_file_optional:
+    ordercalendar:      [Order Cal]
+    abcclass:           [Abc]
+    productclass:       [PIM Class Description]
+    replacementitem:    [Replacement Item]
+    birthdate:          [Birthdate]
+    datadate:           [Bi Insert Date]
+    eventone:           [Event]
+    eventtwo:           [Event 2]
+    eventthree:         [Event 3]
+    eventfour:          [Event 4]
+    schoolcode:         [School Code]
+    schoolcollegeflag:  ["K12/COL >50%"]
+    # ON-HAND: put YOUR exact raw header first if it is not one of these (or use --on-hand-column)
+    onhand:             ["On Hand", "On Hand Qty", "On Hand Cs", "OnHand", "onhand", "OH Qty", "SOH", "Inventory"]
+    onorder:            ["On Order", "On Order Qty", "Open PO Qty", "Inbound"]   # only kept if your file has it
+  # RAW forecast-accuracy report: join keys, then the clean header -> raw header(s) of what to keep.
+  # Empty the 'keep' list to drop the accuracy data completely. It is NOT used in the override maths:
+  # it only feeds the Period FA / Period Bias columns planners see in the workbook.
+  accuracy_keys:
+    market: [Market Number]
+    item:   [ITEM]
+  accuracy_keep:
+    periodforecast:      [FORECAST]
+    periodsales:         [SALES]
+    periodabsoluteerror: [ABS ERROR]
+
+# ---- 2. Blue Yonder export: exactly as exported. "Time" values -> internal measure names
+by_export:
+  id_columns: ["Loc", "DmdUnit", "DmdGroup", "Time"]
+  measures:
+    "Total History and Forecast":        total
+    "Base History and Base Forecast":    base
+    "Worksheet Adjustments (7)":         t7
+    "Forecast Overrides (6)":            t6
+    "Promotions (5)":                    t5
+    "Total Reconciliation (4)":          t4
+    "Last Year Total History":           ly
+    "CY_CS_VAR":                         cy_cs_var

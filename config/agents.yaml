@@ -1,0 +1,41 @@
+# LLM agent layer settings. The agents NEVER compute overrides: they read engine output through
+# read-only tools, explain it, audit it, and answer planner questions.
+# ---- API keys are NOT typed into the app. Put them in ONE of these (first found wins):
+#   1. environment variables  (ANTHROPIC_API_KEY, or the Azure / OpenAI ones below)
+#   2. config/secrets.yaml    (copy config/secrets.example.yaml; the file is gitignored)
+#   3. a .env file in the project folder  (ANTHROPIC_API_KEY=sk-ant-...)
+# With no key the agent still runs: rule-based checks, template explanations and briefing.
+llm:
+  provider: anthropic             # anthropic | azure_openai | openai_compatible   (env OVERRIDE_AGENT_PROVIDER wins)
+  model: claude-sonnet-5-5        # Claude model; override with env OVERRIDE_AGENT_MODEL
+  max_tokens: 4096
+  api_key_env: ANTHROPIC_API_KEY
+  # Microsoft: models served through Azure OpenAI / Azure AI Foundry. Microsoft Copilot itself has no plain API key;
+  # this is the API behind it. Create a model deployment in the Azure portal, then provide these three values.
+  azure:
+    api_key_env: AZURE_OPENAI_API_KEY
+    endpoint_env: AZURE_OPENAI_ENDPOINT         # https://<your-resource>.openai.azure.com
+    deployment_env: AZURE_OPENAI_DEPLOYMENT     # the deployment NAME you chose in Azure
+    api_version: "2024-10-21"                   # env AZURE_OPENAI_API_VERSION overrides
+  # Any OpenAI-compatible endpoint (a company gateway, OpenAI itself, a local server)
+  openai_compatible:
+    api_key_env: OPENAI_API_KEY
+    base_url_env: OPENAI_BASE_URL               # default https://api.openai.com/v1
+    model_env: OPENAI_MODEL
+
+loop:
+  max_steps: 14                   # model turns per agent run
+  max_tool_calls: 40
+  max_total_tokens: 250000        # input+output across one agent run; stops the run when exceeded
+
+grounding:
+  enabled: true
+  abs_tol: 0.011                  # a number in the agent's text must match a tool result within this
+  rel_tol: 0.005                  # ...or within this relative tolerance
+  max_revision_rounds: 1          # one repair attempt, then the output is marked [UNVERIFIED]
+  ignore_numbers_below: 0         # numbers with |value| <= this are always accepted (0 = check everything)
+
+explain:
+  top_n: 25                       # proposals that get a plain-English note in the workbook
+
+knowledge_base_dir: knowledge_base   # optional folder of .md files the agents can search

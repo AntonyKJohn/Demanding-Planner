@@ -1,0 +1,23 @@
+Metadata-Version: 2.4
+Name: agent-demanding-planner
+Version: 0.1.0
+Summary: Agent Demanding Planner: Type 7 overrides for Blue Yonder demand planning
+Requires-Python: >=3.10
+Requires-Dist: pandas>=2.0
+Requires-Dist: numpy
+Requires-Dist: openpyxl
+Requires-Dist: pyyaml
+Requires-Dist: click
+Requires-Dist: sqlalchemy>=2.0
+Provides-Extra: llm
+Requires-Dist: anthropic>=0.40; extra == "llm"
+Provides-Extra: app
+Requires-Dist: streamlit>=1.50; extra == "app"
+Provides-Extra: fast
+Requires-Dist: python-calamine; extra == "fast"
+Provides-Extra: postgres
+Requires-Dist: psycopg[binary]>=3.1; extra == "postgres"
+Provides-Extra: dev
+Requires-Dist: pytest; extra == "dev"
+Requires-Dist: anthropic>=0.40; extra == "dev"
+Requires-Dist: streamlit>=1.50; extra == "dev"
